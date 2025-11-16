@@ -16,19 +16,37 @@ This is a **GitHub Pages** static website repository hosting utility tools and a
 ```
 shahzad-1.github.io/
 ├── index.html              # Main landing page with utilities grid
+├── CLAUDE.md              # This file - AI Assistant Guide
 ├── pdf-splitter/           # PDF Splitter utility
 │   ├── index.html         # PDF Splitter UI
 │   ├── script.js          # PDF processing logic
 │   └── styles.css         # PDF Splitter styles
-└── CLAUDE.md              # This file
+└── mail-merge/            # Mail Merge Designer utility
+    ├── index.html         # Mail Merge UI
+    ├── app.js             # Main Vue.js application
+    ├── canvas-manager.js  # Fabric.js canvas management
+    ├── csv-handler.js     # CSV parsing and validation
+    ├── template-manager.js # Template import/export
+    ├── pdf-generator.js   # PDF generation logic
+    └── styles.css         # Mail Merge styles
 ```
 
-### Expected Future Structure
-As more utilities are added, the pattern should follow:
+### Standard Structure Pattern
+Most utilities follow a simple pattern:
 ```
 ├── [utility-name]/
 │   ├── index.html
-│   ├── script.js
+│   ├── script.js (or multiple JS modules)
+│   └── styles.css
+```
+
+### Complex Utility Pattern (e.g., mail-merge)
+For advanced utilities with multiple concerns:
+```
+├── [utility-name]/
+│   ├── index.html
+│   ├── app.js              # Main application logic
+│   ├── [feature-name].js   # Feature-specific modules
 │   └── styles.css
 ```
 
@@ -45,11 +63,23 @@ The project uses CDN links for all external dependencies:
 - `pdf.js@3.11.174` - PDF rendering for image conversion
 - Google Fonts: Inter font family
 
+**Mail Merge Designer Dependencies:**
+- `Vue@3.4.21` - Progressive JavaScript framework for reactive UI
+- `Fabric.js@6` - HTML5 canvas library for interactive design
+- `PapaParse@5.4.1` - CSV parser for data import
+- `jsPDF@2.5.1` - Client-side PDF generation
+- Google Fonts: Inter font family
+
+**Common Libraries Across Utilities:**
+- Google Fonts (Inter) - Consistent typography
+- Modern browser APIs - FileReader, Canvas, Blob
+
 ### No Build Process
 - No package.json or npm dependencies
 - No build tools (webpack, vite, etc.)
-- Pure vanilla JavaScript - no frameworks (React, Vue, etc.)
+- Vanilla JavaScript or CDN-based frameworks (Vue.js via CDN)
 - Direct CDN script includes in HTML
+- All dependencies loaded at runtime from CDN
 
 ---
 
@@ -75,25 +105,65 @@ The project uses CDN links for all external dependencies:
 5. **Font stack:** System fonts with fallbacks or Google Fonts (Inter)
 
 ### JavaScript Patterns
-1. **Vanilla JavaScript** - no jQuery or frameworks
+1. **Vanilla JavaScript or CDN frameworks** - Prefer vanilla JS for simple utilities; use CDN frameworks (Vue.js) for complex interactive UIs
 2. **ES6+ syntax** - async/await, arrow functions, template literals
 3. **Event-driven architecture** - event listeners for user interactions
-4. **State management** - simple variables for state (no Redux/Vuex)
-5. **Error handling** - try/catch blocks with user-friendly error messages
-6. **File naming:** Original filename preservation with page numbers
+4. **State management** - simple variables for vanilla JS; Vue reactive data for Vue apps
+5. **Modular architecture** - Separate concerns into different files for complex utilities
+6. **Error handling** - try/catch blocks with user-friendly error messages
+7. **File naming:** Original filename preservation with page numbers
 
-**Example state pattern (pdf-splitter/script.js):**
+**Example state pattern (vanilla JS - pdf-splitter/script.js):**
 ```javascript
 let zipData = null;
 let originalFileName = '';
 let selectedFormat = 'pdf';
 ```
 
+**Example state pattern (Vue.js - mail-merge/app.js):**
+```javascript
+data() {
+    return {
+        currentStep: 0,
+        csvData: null,
+        mergeFields: [],
+        // ... more reactive state
+    };
+}
+```
+
 ### Naming Conventions
-- **Files:** lowercase with hyphens (e.g., `pdf-splitter/`)
+- **Files:** lowercase with hyphens (e.g., `pdf-splitter/`, `canvas-manager.js`)
 - **Functions:** camelCase (e.g., `processFile()`, `handleDragOver()`)
 - **CSS classes:** lowercase with hyphens (e.g., `.upload-area`, `.format-selector`)
 - **IDs:** camelCase (e.g., `#uploadArea`, `#fileInput`)
+- **Vue components:** PascalCase for component names (when using components)
+
+### Vue.js Patterns (for complex utilities)
+When building complex interactive utilities, Vue.js via CDN is acceptable:
+
+1. **CDN inclusion** - Use Vue 3 global build from CDN
+2. **Single-file app** - Use `createApp()` in a single JS file for simple apps
+3. **Modular helpers** - Extract complex logic into separate modules (not Vue components)
+4. **Reactive data** - Use Vue's reactive data() for state management
+5. **Computed properties** - For derived state (e.g., validation checks)
+6. **Template directives** - Use v-if, v-for, v-model, @click in HTML
+7. **No build step** - Avoid SFC (.vue files), use inline templates
+8. **v-cloak** - Always include to prevent flash of uncompiled content
+
+**Example Vue app structure:**
+```javascript
+const { createApp } = Vue;
+
+createApp({
+    data() {
+        return { /* reactive state */ };
+    },
+    computed: { /* derived values */ },
+    methods: { /* event handlers */ },
+    mounted() { /* initialization */ }
+}).mount('#app');
+```
 
 ---
 
@@ -124,6 +194,69 @@ let selectedFormat = 'pdf';
 3. Processing with progress updates
 4. Download ZIP with all split files
 
+### 2. Mail Merge Designer (`/mail-merge/`)
+
+**Purpose:** Create custom templates with merge fields and generate personalized PDFs from CSV data
+
+**Features:**
+- Visual canvas-based template designer
+- Standard and custom page sizes (A3, A4, A5, Letter, Legal, Custom)
+- Drag-and-drop design elements (text, shapes, images, merge fields)
+- Multi-step wizard workflow (5 steps)
+- CSV data import with preview
+- Field mapping interface
+- Template import/export (JSON format)
+- Batch PDF generation with progress tracking
+- Client-side processing (privacy-focused)
+- Custom font upload support
+
+**Architecture:**
+- **Vue.js 3** - Reactive UI framework
+- **Fabric.js** - Canvas manipulation and object management
+- **Modular design** - Separation of concerns across 5 JS files:
+  - `app.js` - Main Vue application, workflow orchestration
+  - `canvas-manager.js` - Fabric.js canvas initialization and object management
+  - `csv-handler.js` - CSV parsing and validation
+  - `template-manager.js` - Template save/load functionality
+  - `pdf-generator.js` - Multi-page PDF generation with jsPDF
+
+**Key Files:**
+- `index.html` - Vue.js application template with 5-step wizard UI
+- `app.js:1-499` - Main Vue application with reactive state management
+- `canvas-manager.js:1-428` - Fabric.js canvas setup, text/shape/image tools
+- `csv-handler.js:1-90` - CSV parsing with PapaParse, 500 record limit
+- `template-manager.js:1-160` - Template serialization/deserialization
+- `pdf-generator.js:1-177` - PDF generation with merge field replacement
+- `styles.css` - Comprehensive styling with progress indicators
+
+**Workflow Steps:**
+1. **Canvas Setup** - Choose page size (standard or custom dimensions)
+2. **Design** - Create template using visual editor with:
+   - Text elements
+   - Merge fields (dynamic placeholders)
+   - Shapes (rectangle, circle, triangle, ellipse, line)
+   - Images (foreground and background)
+   - Layer management
+   - Properties panel for styling
+3. **Data Upload** - Upload CSV file (max 500 records)
+4. **Field Mapping** - Map CSV columns to template merge fields
+5. **Preview & Export** - Preview individual records, export range selection
+
+**User Flow:**
+1. Select page size and initialize canvas
+2. Design template with text, merge fields, shapes, and images
+3. Upload CSV data file
+4. Map CSV columns to merge fields in template
+5. Preview merged results and export to PDF
+
+**Technical Highlights:**
+- **High DPI output** - 300 DPI for print quality
+- **Merge field behaviors** - Wrap text or shrink to fit
+- **Undo/redo support** - Canvas state management
+- **Keyboard shortcuts** - Ctrl+C/V for copy/paste, Del for delete
+- **Export options** - All records or custom range
+- **Progress tracking** - Real-time export progress indicator
+
 ---
 
 ## Development Workflow
@@ -135,11 +268,13 @@ let selectedFormat = 'pdf';
 
 **Recent commits pattern:**
 ```
+e5e895b Merge pull request #2 from shahzad-1/claude/add-mail-merge-utility-019LeZG2CXkbiYJktqm6ZgCu
+04f1dc7 Add comprehensive Mail Merge Designer utility
+d4bfdbf Merge pull request #1 from shahzad-1/claude/claude-md-mi1nskxbknomry2e-01KTTZXCRWRae9t5rvYmxZcp
+9dbaa31 Add comprehensive CLAUDE.md guide for AI assistants
 5fa6e7f PDF Splitter modifications for output
 45b5171 Setup utilities-based page
 34d5db0 fix site deployment
-2c408ae demo of dynamic rendering of few report
-44e27d3 initial commit
 ```
 
 ### Deployment
@@ -287,7 +422,10 @@ Visit: `http://localhost:8000/`
 - Contains all utilities in grid layout
 - Uses inline CSS in `<style>` tag (lines 7-174)
 - Responsive grid: `grid-template-columns: repeat(auto-fit, minmax(280px, 1fr))`
-- Update `.utilities-grid` section to add new utilities
+- Update `.utilities-grid` section (lines 187-197) to add new utilities
+- Current utilities:
+  - PDF Splitter (line 188-191)
+  - Mail Merge Designer (line 192-195)
 
 ### `/pdf-splitter/index.html`
 - PDF Splitter UI
@@ -307,6 +445,67 @@ Visit: `http://localhost:8000/`
 - Responsive breakpoint at 480px (lines 210-226)
 - Animation for spinner (lines 148-151)
 - Consistent with main site color scheme
+
+### `/mail-merge/index.html`
+- Vue.js application template
+- CDN dependencies (Vue, Fabric.js, PapaParse, jsPDF) at lines 17-20
+- Vue app container with `v-cloak` directive (line 23)
+- 5-step wizard UI with conditional rendering (v-if for each step)
+- Progress steps component (lines 33-47)
+- Hidden file inputs for image/template upload
+- Application scripts loaded at end (lines 381-385)
+
+### `/mail-merge/app.js`
+- Main Vue.js application (499 lines)
+- Reactive data properties (lines 6-69)
+- Step navigation methods (nextStep, prevStep)
+- Canvas initialization logic
+- CSV upload and parsing integration
+- Field mapping management
+- Preview and export coordination
+- Uses composition of modules (CanvasManager, CSVHandler, etc.)
+
+### `/mail-merge/canvas-manager.js`
+- Fabric.js canvas wrapper (428 lines)
+- Canvas initialization with DPI scaling
+- Object creation methods (text, shapes, images, merge fields)
+- Layer management (bring forward/backward, to front/back)
+- Copy/paste/delete operations
+- Undo/redo state management
+- Template serialization support
+- Custom font loading
+
+### `/mail-merge/csv-handler.js`
+- CSV parsing with PapaParse (90 lines)
+- 500 record limit validation
+- Header extraction
+- Data preview functionality
+- Error handling for malformed CSV
+
+### `/mail-merge/template-manager.js`
+- Template save/load functionality (160 lines)
+- JSON serialization of canvas state
+- Merge field preservation
+- Template file download/upload
+- Canvas restoration from template
+
+### `/mail-merge/pdf-generator.js`
+- Multi-page PDF generation (177 lines)
+- jsPDF integration
+- Merge field replacement logic
+- Text wrapping and shrink-to-fit behaviors
+- Canvas to PDF conversion
+- Progress tracking for batch generation
+- Batch export with range selection
+
+### `/mail-merge/styles.css`
+- Comprehensive styling for mail merge UI
+- Progress steps indicator styling
+- Design workspace layout (toolbar + canvas + properties)
+- Responsive design with mobile breakpoints
+- Button and form element styling
+- Preview and export UI components
+- Consistent gradient header matching site theme
 
 ---
 
@@ -374,5 +573,22 @@ For AI assistants: Always maintain code quality, follow existing patterns, and p
 
 ---
 
+## Changelog
+
+### Version 2.0 (2025-11-16)
+- Added comprehensive Mail Merge Designer utility
+- Updated dependencies to include Vue.js, Fabric.js, PapaParse, jsPDF
+- Added modular JavaScript architecture patterns
+- Expanded file-specific notes for mail-merge utility
+- Updated recent commits history
+
+### Version 1.0 (2025-11-16)
+- Initial CLAUDE.md creation
+- Documented PDF Splitter utility
+- Established code conventions and patterns
+- Created AI assistant guidelines
+
+---
+
 *Last Updated: 2025-11-16*
-*Version: 1.0*
+*Version: 2.0*
