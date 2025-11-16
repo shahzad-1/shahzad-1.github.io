@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mail Merge Designer - Utilities</title>
+
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- External CSS -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- External Libraries -->
+    <script src="https://cdn.jsdelivr.net/npm/vue@3.4.21/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/fabric@6/dist/index.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+    <div id="app" v-cloak>
+        <!-- Header -->
+        <header class="header">
+            <div class="container">
+                <h1>Mail Merge Designer</h1>
+                <p class="subtitle">Create templates, upload data, and generate personalized documents</p>
+            </div>
+        </header>
+
+        <!-- Progress Steps -->
+        <div class="progress-container">
+            <div class="container">
+                <div class="progress-steps">
+                    <div
+                        v-for="(step, index) in steps"
+                        :key="index"
+                        class="progress-step"
+                        :class="{ active: currentStep === index, completed: currentStep > index }"
+                    >
+                        <div class="step-number">{{ index + 1 }}</div>
+                        <div class="step-label">{{ step }}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <div class="container">
+
+                <!-- Step 1: Canvas Setup -->
+                <div v-if="currentStep === 0" class="step-content">
+                    <h2>Step 1: Set Canvas Dimensions</h2>
+                    <div class="canvas-setup">
+                        <div class="size-options">
+                            <h3>Choose Page Size</h3>
+                            <div class="size-buttons">
+                                <button
+                                    v-for="size in standardSizes"
+                                    :key="size.name"
+                                    @click="selectStandardSize(size)"
+                                    class="size-btn"
+                                    :class="{ active: selectedSize === size.name }"
+                                >
+                                    {{ size.name }}
+                                </button>
+                                <button
+                                    @click="showCustomSize = true; selectedSize = 'Custom'"
+                                    class="size-btn"
+                                    :class="{ active: selectedSize === 'Custom' }"
+                                >
+                                    Custom
+                                </button>
+                            </div>
+                        </div>
+
+                        <div v-if="showCustomSize || selectedSize === 'Custom'" class="custom-size">
+                            <h3>Custom Dimensions</h3>
+                            <div class="input-group">
+                                <label>
+                                    Width:
+                                    <input type="number" v-model.number="customWidth" min="1" step="0.1">
+                                </label>
+                                <label>
+                                    Height:
+                                    <input type="number" v-model.number="customHeight" min="1" step="0.1">
+                                </label>
+                                <label>
+                                    Unit:
+                                    <select v-model="customUnit">
+                                        <option value="mm">mm</option>
+                                        <option value="cm">cm</option>
+                                        <option value="in">inches</option>
+                                        <option value="px">pixels</option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="dimension-preview">
+                            <h3>Canvas Dimensions</h3>
+                            <p><strong>Size:</strong> {{ selectedSize }}</p>
+                            <p><strong>Dimensions:</strong> {{ canvasDimensions.width }}mm × {{ canvasDimensions.height }}mm</p>
+                            <p><strong>Pixels:</strong> {{ canvasPixels.width }}px × {{ canvasPixels.height }}px ({{ dpi }} DPI)</p>
+                        </div>
+
+                        <button @click="initializeCanvas" class="btn btn-primary">
+                            Start Designing →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 2: Design Mode -->
+                <div v-if="currentStep === 1" class="step-content">
+                    <div class="design-workspace">
+                        <!-- Toolbar -->
+                        <div class="toolbar">
+                            <div class="tool-group">
+                                <h4>Add Elements</h4>
+                                <button @click="addText" class="tool-btn" title="Add Text">
+                                    <span>T</span> Text
+                                </button>
+                                <button @click="addMergeField" class="tool-btn merge-field-btn" title="Add Merge Field">
+                                    <span>{{ }}</span> Merge Field
+                                </button>
+                                <button @click="triggerImageUpload('foreground')" class="tool-btn" title="Add Image">
+                                    <span>🖼</span> Image
+                                </button>
+                                <button @click="triggerImageUpload('background')" class="tool-btn" title="Set Background">
+                                    <span>🖼</span> Background
+                                </button>
+                            </div>
+
+                            <div class="tool-group">
+                                <h4>Shapes</h4>
+                                <button @click="addShape('rect')" class="tool-btn" title="Rectangle">◻</button>
+                                <button @click="addShape('circle')" class="tool-btn" title="Circle">●</button>
+                                <button @click="addShape('triangle')" class="tool-btn" title="Triangle">▲</button>
+                                <button @click="addShape('ellipse')" class="tool-btn" title="Ellipse">⬭</button>
+                                <button @click="addShape('line')" class="tool-btn" title="Line">―</button>
+                            </div>
+
+                            <div class="tool-group">
+                                <h4>Layers</h4>
+                                <button @click="bringForward" class="tool-btn" title="Bring Forward">⬆</button>
+                                <button @click="sendBackward" class="tool-btn" title="Send Backward">⬇</button>
+                                <button @click="bringToFront" class="tool-btn" title="Bring to Front">⤊</button>
+                                <button @click="sendToBack" class="tool-btn" title="Send to Back">⤋</button>
+                            </div>
+
+                            <div class="tool-group">
+                                <h4>Edit</h4>
+                                <button @click="copyObject" class="tool-btn" title="Copy (Ctrl+C)">Copy</button>
+                                <button @click="pasteObject" class="tool-btn" title="Paste (Ctrl+V)">Paste</button>
+                                <button @click="deleteObject" class="tool-btn" title="Delete (Del)">Delete</button>
+                                <button @click="undo" class="tool-btn" title="Undo (Ctrl+Z)">↶ Undo</button>
+                                <button @click="redo" class="tool-btn" title="Redo (Ctrl+Y)">↷ Redo</button>
+                            </div>
+
+                            <div class="tool-group">
+                                <h4>Template</h4>
+                                <button @click="exportTemplate" class="tool-btn">💾 Export</button>
+                                <button @click="triggerTemplateImport" class="tool-btn">📂 Import</button>
+                            </div>
+                        </div>
+
+                        <!-- Properties Panel -->
+                        <div class="properties-panel" v-if="selectedObject">
+                            <h4>Properties</h4>
+
+                            <!-- Text Properties -->
+                            <div v-if="selectedObject.type === 'text' || selectedObject.type === 'i-text' || selectedObject.isMergeField" class="property-group">
+                                <label>
+                                    Font Family:
+                                    <select v-model="selectedObject.fontFamily" @change="updateObject">
+                                        <option v-for="font in fonts" :key="font" :value="font">{{ font }}</option>
+                                    </select>
+                                </label>
+                                <label>
+                                    Font Size:
+                                    <input type="number" v-model.number="selectedObject.fontSize" @input="updateObject" min="1">
+                                </label>
+                                <label>
+                                    Font Color:
+                                    <input type="color" v-model="selectedObject.fill" @input="updateObject">
+                                </label>
+                                <label>
+                                    Font Weight:
+                                    <select v-model="selectedObject.fontWeight" @change="updateObject">
+                                        <option value="normal">Normal</option>
+                                        <option value="bold">Bold</option>
+                                    </select>
+                                </label>
+                                <label v-if="selectedObject.isMergeField">
+                                    Text Behavior:
+                                    <select v-model="selectedObject.mergeFieldBehavior" @change="updateObject">
+                                        <option value="wrap">Wrap Text</option>
+                                        <option value="shrink">Shrink to Fit</option>
+                                    </select>
+                                </label>
+                            </div>
+
+                            <!-- Shape Properties -->
+                            <div v-if="selectedObject.type === 'rect' || selectedObject.type === 'circle' || selectedObject.type === 'triangle' || selectedObject.type === 'ellipse' || selectedObject.type === 'line'" class="property-group">
+                                <label>
+                                    Fill Color:
+                                    <input type="color" v-model="selectedObject.fill" @input="updateObject">
+                                </label>
+                                <label>
+                                    Stroke Color:
+                                    <input type="color" v-model="selectedObject.stroke" @input="updateObject">
+                                </label>
+                                <label>
+                                    Stroke Width:
+                                    <input type="number" v-model.number="selectedObject.strokeWidth" @input="updateObject" min="0">
+                                </label>
+                            </div>
+
+                            <!-- Custom Font Upload -->
+                            <div class="property-group">
+                                <label>
+                                    Upload Custom Font:
+                                    <input type="file" @change="uploadCustomFont" accept=".ttf,.otf,.woff,.woff2">
+                                </label>
+                            </div>
+                        </div>
+
+                        <!-- Canvas Container -->
+                        <div class="canvas-container">
+                            <canvas id="fabricCanvas"></canvas>
+                        </div>
+
+                        <!-- Hidden file inputs -->
+                        <input type="file" ref="imageInput" @change="handleImageUpload" accept="image/*" style="display: none;">
+                        <input type="file" ref="templateInput" @change="handleTemplateImport" accept=".json" style="display: none;">
+                    </div>
+
+                    <button @click="nextStep" class="btn btn-primary">
+                        Continue to Data Upload →
+                    </button>
+                </div>
+
+                <!-- Step 3: CSV Upload -->
+                <div v-if="currentStep === 2" class="step-content">
+                    <h2>Step 3: Upload CSV Data</h2>
+                    <div class="csv-upload">
+                        <div class="upload-area" @click="$refs.csvInput.click()">
+                            <p v-if="!csvData">Click to upload CSV file</p>
+                            <p v-else>{{ csvFileName }} ({{ csvData.length }} records)</p>
+                        </div>
+                        <input type="file" ref="csvInput" @change="handleCsvUpload" accept=".csv" style="display: none;">
+
+                        <div v-if="csvData && csvData.length > 0" class="csv-preview">
+                            <h3>Data Preview (First 5 rows)</h3>
+                            <div class="table-container">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th v-for="header in csvHeaders" :key="header">{{ header }}</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="(row, index) in csvData.slice(0, 5)" :key="index">
+                                            <td v-for="header in csvHeaders" :key="header">{{ row[header] }}</td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                            <p class="record-count">Total records: {{ csvData.length }} (Max: 500)</p>
+                        </div>
+                    </div>
+
+                    <div class="step-actions">
+                        <button @click="prevStep" class="btn btn-secondary">← Back</button>
+                        <button @click="nextStep" :disabled="!csvData" class="btn btn-primary">
+                            Continue to Mapping →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 4: Field Mapping -->
+                <div v-if="currentStep === 3" class="step-content">
+                    <h2>Step 4: Map CSV Fields to Merge Fields</h2>
+                    <div class="field-mapping">
+                        <div v-if="mergeFields.length === 0" class="no-fields">
+                            <p>No merge fields found in your template.</p>
+                            <p>Go back to the design step and add merge fields.</p>
+                        </div>
+                        <div v-else class="mapping-list">
+                            <div v-for="field in mergeFields" :key="field" class="mapping-item">
+                                <label>
+                                    <span class="field-label">{{ field }}</span>
+                                    <select v-model="fieldMapping[field]">
+                                        <option value="">-- Select CSV Column --</option>
+                                        <option v-for="header in csvHeaders" :key="header" :value="header">
+                                            {{ header }}
+                                        </option>
+                                    </select>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="step-actions">
+                        <button @click="prevStep" class="btn btn-secondary">← Back</button>
+                        <button @click="nextStep" :disabled="!allFieldsMapped" class="btn btn-primary">
+                            Continue to Preview →
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Step 5: Preview & Export -->
+                <div v-if="currentStep === 4" class="step-content">
+                    <h2>Step 5: Preview & Export</h2>
+
+                    <div class="preview-controls">
+                        <div class="record-navigation">
+                            <button @click="previewRecord(currentPreviewIndex - 1)" :disabled="currentPreviewIndex === 0" class="btn btn-secondary">
+                                ← Previous
+                            </button>
+                            <span class="record-counter">
+                                Record {{ currentPreviewIndex + 1 }} of {{ csvData.length }}
+                            </span>
+                            <button @click="previewRecord(currentPreviewIndex + 1)" :disabled="currentPreviewIndex === csvData.length - 1" class="btn btn-secondary">
+                                Next →
+                            </button>
+                        </div>
+
+                        <div class="export-options">
+                            <h3>Export Options</h3>
+                            <div class="export-range">
+                                <label>
+                                    <input type="radio" v-model="exportRange" value="all">
+                                    Export All Records ({{ csvData.length }})
+                                </label>
+                                <label>
+                                    <input type="radio" v-model="exportRange" value="range">
+                                    Export Range:
+                                </label>
+                                <div v-if="exportRange === 'range'" class="range-inputs">
+                                    <input type="number" v-model.number="exportStart" min="1" :max="csvData.length">
+                                    to
+                                    <input type="number" v-model.number="exportEnd" min="1" :max="csvData.length">
+                                </div>
+                            </div>
+                            <button @click="exportPDF" class="btn btn-primary" :disabled="isExporting">
+                                {{ isExporting ? 'Generating PDF...' : '📄 Export to PDF' }}
+                            </button>
+                            <div v-if="exportProgress > 0" class="export-progress">
+                                <div class="progress-bar">
+                                    <div class="progress-fill" :style="{ width: exportProgress + '%' }"></div>
+                                </div>
+                                <p>{{ exportProgress }}% complete</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="preview-canvas-container">
+                        <canvas id="previewCanvas"></canvas>
+                    </div>
+
+                    <div class="step-actions">
+                        <button @click="prevStep" class="btn btn-secondary">← Back</button>
+                    </div>
+                </div>
+
+            </div>
+        </main>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <div class="container">
+                <p>&copy; 2025 Shahzad Bashir. All rights reserved.</p>
+            </div>
+        </footer>
+    </div>
+
+    <!-- Application Scripts -->
+    <script src="canvas-manager.js"></script>
+    <script src="csv-handler.js"></script>
+    <script src="template-manager.js"></script>
+    <script src="pdf-generator.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
